@@ -137,3 +137,34 @@ Thanks goes to all these [wonderful people](https://www.chatwoot.com/docs/contri
 
 
 *Chatwoot* &copy; 2017-2026, Chatwoot Inc - Released under the MIT License.
+
+# Getting Started
+
+To run *Chatwoot* locally for development, follow the steps below:
+
+```
+docker compose down -v
+docker compose build base
+docker compose build
+docker compose run --rm rails bundle exec rails db:chatwoot_prepare
+docker compose up -d
+```
+
+## Compiling and loading the chat widget
+
+Whenever you make changes to the chat widget, you need to compile and load the assets again. Run the command below to
+build and load the widget assets into the application:
+
+```
+docker compose exec rails bundle exec rails assets:precompile
+```
+
+## Default Local Credentials
+
+When running Chatwoot locally for the first time, a default administrator user is already pre-configured. You can log in
+using the following credentials:
+
+```
+Email:       john@acme.inc
+Password:    Password1!
+```
