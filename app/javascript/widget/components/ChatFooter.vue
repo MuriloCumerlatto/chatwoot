@@ -33,7 +33,12 @@ export default {
       conversationSize: 'conversation/getConversationSize',
       currentUser: 'contacts/getCurrentUser',
       isWidgetStyleFlat: 'appConfig/isWidgetStyleFlat',
+      view: 'conversation/getView',
+      activeConversationId: 'conversation/getActiveConversationId',
     }),
+    isChatView() {
+      return this.view === 'chat';
+    },
     textColor() {
       return getContrastingTextColor(this.widgetColor);
     },
@@ -57,27 +62,40 @@ export default {
   mounted() {
     emitter.on(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.toggleReplyTo);
   },
+  beforeUnmount() {
+    emitter.off?.(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.toggleReplyTo);
+  },
   methods: {
-    ...mapActions('conversation', ['sendMessage', 'sendAttachment']),
+    ...mapActions('conversation', ['sendMessage', 'sendAttachment',]),
     ...mapActions('conversationAttributes', ['getAttributes']),
     async handleSendMessage(content) {
-      await this.sendMessage({
-        content,
-        replyTo: this.inReplyTo ? this.inReplyTo.id : null,
-      });
-      // reset replyTo message after sending
-      this.inReplyTo = null;
-      // Update conversation attributes on new conversation
-      if (this.conversationSize === 0) {
-        this.getAttributes();
+      const safeContent = typeof content === 'string' ? content : '';
+      const replyTo = this.inReplyTo ? this.inReplyTo.id : null;
+
+      try {
+        await this.sendMessage({
+          content: safeContent,
+          replyTo,
+        });
+      } finally {
+        this.inReplyTo = null;
+
+        if (this.conversationSize === 0) {
+          this.getAttributes();
+        }
       }
     },
     async handleSendAttachment(attachment) {
-      await this.sendAttachment({
-        attachment,
-        replyTo: this.inReplyTo ? this.inReplyTo.id : null,
-      });
-      this.inReplyTo = null;
+      const replyTo = this.inReplyTo ? this.inReplyTo.id : null;
+
+      try {
+        await this.sendAttachment({
+          attachment,
+          replyTo,
+        });
+      } finally {
+        this.inReplyTo = null;
+      }
     },
     startNewConversation() {
       this.router.replace({ name: 'prechat-form' });
@@ -91,18 +109,21 @@ export default {
       this.inReplyTo = message;
     },
     async sendTranscript() {
-      if (this.hasEmail) {
-        try {
-          await sendEmailTranscript();
-          emitter.emit(BUS_EVENTS.SHOW_ALERT, {
-            message: this.$t('EMAIL_TRANSCRIPT.SEND_EMAIL_SUCCESS'),
-            type: 'success',
-          });
-        } catch (error) {
-          emitter.$emit(BUS_EVENTS.SHOW_ALERT, {
-            message: this.$t('EMAIL_TRANSCRIPT.SEND_EMAIL_ERROR'),
-          });
-        }
+      if (!this.hasEmail) {
+        return;
+      }
+
+      try {
+        await sendEmailTranscript();
+        emitter.emit(BUS_EVENTS.SHOW_ALERT, {
+          message: this.$t('EMAIL_TRANSCRIPT.SEND_EMAIL_SUCCESS'),
+          type: 'success',
+        });
+      } catch (error) {
+        emitter.emit(BUS_EVENTS.SHOW_ALERT, {
+          message: this.$t('EMAIL_TRANSCRIPT.SEND_EMAIL_ERROR'),
+          type: 'error',
+        });
       }
     },
   },
@@ -110,42 +131,21 @@ export default {
 </script>
 
 <template>
-  <footer
-    v-if="!hideReplyBox"
-    class="relative z-50 mb-1"
-    :class="{
-      'rounded-lg': !isWidgetStyleFlat,
-      'pt-2.5 shadow-[0px_-20px_20px_1px_rgba(0,_0,_0,_0.05)] dark:shadow-[0px_-20px_20px_1px_rgba(0,_0,_0,_0.15)] rounded-t-none':
-        hasReplyTo,
-    }"
-  >
-    <FooterReplyTo
-      v-if="hasReplyTo"
-      :in-reply-to="inReplyTo"
-      @dismiss="inReplyTo = null"
-    />
-    <ChatInputWrap
-      class="shadow-sm"
-      :on-send-message="handleSendMessage"
-      :on-send-attachment="handleSendAttachment"
-    />
+  <footer v-if="isChatView && !hideReplyBox" class="relative z-50 mb-1" :class="{
+    'rounded-lg': !isWidgetStyleFlat,
+    'pt-2.5 shadow-[0px_-20px_20px_1px_rgba(0,_0,_0,_0.05)] dark:shadow-[0px_-20px_20px_1px_rgba(0,_0,_0,_0.15)] rounded-t-none':
+      hasReplyTo,
+  }">
+    <!-- <FooterReplyTo v-if="hasReplyTo" :in-reply-to="inReplyTo" @dismiss="inReplyTo = null" /> -->
+    <ChatInputWrap class="shadow-sm mb-4" :on-send-message="handleSendMessage"
+                   :on-send-attachment="handleSendAttachment" />
   </footer>
-  <div v-else>
-    <CustomButton
-      class="font-medium"
-      block
-      :bg-color="widgetColor"
-      :text-color="textColor"
-      @click="startNewConversation"
-    >
+  <div v-else-if="isChatView">
+    <CustomButton class="font-medium" block :bg-color="widgetColor" :text-color="textColor"
+                  @click="startNewConversation">
       {{ $t('START_NEW_CONVERSATION') }}
     </CustomButton>
-    <CustomButton
-      v-if="showEmailTranscriptButton"
-      type="clear"
-      class="font-normal"
-      @click="sendTranscript"
-    >
+    <CustomButton v-if="showEmailTranscriptButton" type="clear" class="font-normal" @click="sendTranscript">
       {{ $t('EMAIL_TRANSCRIPT.BUTTON_TEXT') }}
     </CustomButton>
   </div>

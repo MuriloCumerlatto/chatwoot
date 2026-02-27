@@ -15,27 +15,21 @@ const widgetColor = useMapGetter('appConfig/getWidgetColor');
 
 const startConversation = () => {
   emit('startConversation');
-  if (!props.hasConversation) {
-    IFrameHelper.sendMessage({
-      event: 'onEvent',
-      eventIdentifier: CHATWOOT_ON_START_CONVERSATION,
-      data: { hasConversation: false },
-    });
-  }
+
+  IFrameHelper.sendMessage({
+    event: 'onEvent',
+    eventIdentifier: CHATWOOT_ON_START_CONVERSATION,
+    data: { hasConversation: !!props.hasConversation },
+  });
 };
 </script>
 
 <template>
   <div
-    class="flex flex-col gap-3 w-full shadow outline-1 outline outline-n-container rounded-xl bg-n-background dark:bg-n-solid-2 px-5 py-4"
-  >
-    <AvailabilityContainer :agents="availableAgents" show-header show-avatars />
-
-    <button
-      class="inline-flex items-center gap-1 font-medium text-n-slate-12"
-      :style="{ color: widgetColor }"
-      @click="startConversation"
-    >
+    class="flex flex-col gap-3 w-full shadow outline-1 outline outline-n-container rounded-xl bg-n-background dark:bg-n-solid-2 px-5 py-4">
+    <AvailabilityContainer :agents="availableAgents" :show-header="true" :show-avatars="true" />
+    <button type="button" class="inline-flex items-center gap-1 font-medium text-n-slate-12"
+            :style="{ color: widgetColor }" @click.stop.prevent="startConversation">
       <span>
         {{
           hasConversation

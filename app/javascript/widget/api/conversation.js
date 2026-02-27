@@ -6,18 +6,18 @@ const createConversationAPI = async content => {
   return API.post(urlData.url, urlData.params);
 };
 
-const sendMessageAPI = async (content, replyTo = null) => {
-  const urlData = endPoints.sendMessage(content, replyTo);
+const sendMessageAPI = async ({ conversationId, content, replyTo = null } = {}) => {
+  const urlData = endPoints.sendMessage({ conversationId, content, replyTo });
   return API.post(urlData.url, urlData.params);
 };
 
-const sendAttachmentAPI = async (attachment, replyTo = null) => {
-  const urlData = endPoints.sendAttachment(attachment, replyTo);
+const sendAttachmentAPI = async ({ conversationId, attachment, replyTo = null } = {}) => {
+  const urlData = endPoints.sendAttachment({ conversationId, attachment, replyTo });
   return API.post(urlData.url, urlData.params);
 };
 
-const getMessagesAPI = async ({ before, after }) => {
-  const urlData = endPoints.getConversation({ before, after });
+const getMessagesAPI = async ({ conversationId, before, after } = {}) => {
+  const urlData = endPoints.getConversation({ conversationId, before, after });
   return API.get(urlData.url, { params: urlData.params });
 };
 

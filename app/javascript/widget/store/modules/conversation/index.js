@@ -4,6 +4,8 @@ import { mutations } from './mutations';
 
 const state = {
   conversations: {},
+  threads: [],
+  activeConversationId: null,
   meta: {
     userLastSeenAt: undefined,
   },
@@ -12,6 +14,7 @@ const state = {
     isFetchingList: false,
     isAgentTyping: false,
     isCreating: false,
+    view: 'home'
   },
   lastMessageId: null,
 };

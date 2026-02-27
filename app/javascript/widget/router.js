@@ -56,13 +56,8 @@ const router = createRouter({
  * 2. Component buttons/actions check this flag to prevent duplicate actions
  * 3. afterEach: Resets the flag once navigation is complete
  *
- * Implementation note:
- * Handling it globally, so that we can use it across all components
- * to ensure consistent UI behavior during all route transitions.
- *
  * @see https://github.com/chatwoot/chatwoot/issues/10736
  */
-
 router.beforeEach(async (to, from, next) => {
   // Prevent any user interactions during route transition
   await store.dispatch('appConfig/setRouteTransitionState', true);

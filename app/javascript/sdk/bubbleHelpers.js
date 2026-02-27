@@ -4,6 +4,7 @@ import { isExpandedView } from './settingsHelper';
 import {
   CHATWOOT_CLOSED,
   CHATWOOT_OPENED,
+  CHATWOOT_REQUEST_IDENTIFY,
 } from '../widget/constants/sdkEvents';
 import { dispatchWindowEvent } from 'shared/helpers/CustomEventHelper';
 
@@ -71,10 +72,15 @@ export const createBubbleHolder = hideMessageBubble => {
   body.appendChild(bubbleHolder);
 };
 
+let identifyRequested = false;
 const handleBubbleToggle = newIsOpen => {
   IFrameHelper.events.onBubbleToggle(newIsOpen);
 
   if (newIsOpen) {
+    if (!identifyRequested) {
+      identifyRequested = true;
+      dispatchWindowEvent({ eventName: CHATWOOT_REQUEST_IDENTIFY });
+    }
     dispatchWindowEvent({ eventName: CHATWOOT_OPENED });
   } else {
     dispatchWindowEvent({ eventName: CHATWOOT_CLOSED });

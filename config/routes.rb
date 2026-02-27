@@ -401,7 +401,11 @@ Rails.application.routes.draw do
             post :update_last_seen
             post :toggle_typing
             post :transcript
-            get  :toggle_status
+            get :toggle_status
+          end
+          member do
+            get :messages
+            post :messages, action: :create_message
           end
         end
         resource :contact, only: [:show, :update] do

@@ -9,6 +9,7 @@ class WidgetsController < ActionController::Base
   before_action :set_token
   before_action :set_contact
   before_action :build_contact
+  before_action :ensure_contact_inbox_for_view
   after_action :allow_iframe_requests
 
   private
@@ -41,11 +42,12 @@ class WidgetsController < ActionController::Base
   end
 
   def set_contact
-    return if @auth_token_params[:source_id].nil?
+    source_id = @auth_token_params[:source_id].presence
+    return if source_id.blank?
 
     @contact_inbox = ::ContactInbox.find_by(
       inbox_id: @web_widget.inbox.id,
-      source_id: @auth_token_params[:source_id]
+      source_id: source_id
     )
 
     @contact = @contact_inbox&.contact
@@ -53,9 +55,14 @@ class WidgetsController < ActionController::Base
 
   def build_contact
     return if @contact.present?
+    return unless should_create_contact?
 
     @contact_inbox, @token = build_contact_inbox_with_token(@web_widget, additional_attributes)
     @contact = @contact_inbox.contact
+  end
+
+  def should_create_contact?
+    ActiveModel::Type::Boolean.new.cast(permitted_params[:create_contact])
   end
 
   def ensure_account_is_active
@@ -63,6 +70,15 @@ class WidgetsController < ActionController::Base
   end
 
   def ensure_location_is_supported; end
+
+  def ensure_contact_inbox_for_view
+    return if @contact_inbox.present?
+
+    if permitted_params[:cw_conversation].present?
+      @token = nil
+      @auth_token_params = {}
+    end
+  end
 
   def additional_attributes
     if @web_widget.inbox.account.feature_enabled?('ip_lookup')
@@ -73,7 +89,7 @@ class WidgetsController < ActionController::Base
   end
 
   def permitted_params
-    params.permit(:website_token, :cw_conversation)
+    params.permit(:website_token, :cw_conversation, :create_contact)
   end
 
   def allow_iframe_requests

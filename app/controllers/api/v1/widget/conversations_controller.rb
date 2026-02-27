@@ -1,19 +1,55 @@
 class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
   include Events::Types
   before_action :render_not_found_if_empty, only: [:toggle_typing, :toggle_status, :set_custom_attributes, :destroy_custom_attributes]
+  before_action :set_conversation_by_id, only: [:messages, :create_message]
 
   def index
-    @conversation = conversation
+    convs = conversations.where(status: 0).order(created_at: :desc)
+
+    render json: {
+      payload: convs
+    }
+  end
+
+  def messages
+    return head :not_found if @conversation.nil?
+
+    scope = @conversation.messages.order(created_at: :asc)
+
+    if params[:before].present?
+      scope = scope.where('messages.id < ?', params[:before].to_i)
+    end
+
+    if params[:after].present?
+      scope = scope.where('messages.id > ?', params[:after].to_i)
+    end
+
+    render json: {
+      payload: scope,
+      meta: {
+        contact_last_seen_at: @conversation.contact_last_seen_at&.to_i
+      }
+    }
   end
 
   def create
     ActiveRecord::Base.transaction do
       process_update_contact
       @conversation = create_conversation
-      conversation.messages.create!(message_params)
-      # TODO: Temporary fix for message type cast issue, since message_type is returning as string instead of integer
-      conversation.reload
+      @conversation.messages.create!(message_params)
+
+      @conversation.reload
     end
+  end
+
+  def create_message
+    return head :not_found if @conversation.nil?
+
+    @message = @conversation.messages.new(message_params_for(@conversation))
+    build_attachment_for(@message)
+    @message.save!
+
+    render json: @message
   end
 
   def process_update_contact
@@ -35,11 +71,12 @@ class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
   end
 
   def transcript
-    return head :too_many_requests if conversation.blank?
-    return head :payment_required unless conversation.account.email_transcript_enabled?
-    return head :too_many_requests unless conversation.account.within_email_rate_limit?
-
-    send_transcript_email
+    if conversation.present? && conversation.contact.present? && conversation.contact.email.present?
+      ConversationReplyMailer.with(account: conversation.account).conversation_transcript(
+        conversation,
+        conversation.contact.email
+      )&.deliver_later
+    end
     head :ok
   end
 
@@ -76,14 +113,37 @@ class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
 
   private
 
-  def send_transcript_email
-    return if conversation.contact&.email.blank?
+  def set_conversation_by_id
+    @conversation = conversations.find_by(id: params[:id])
+  end
 
-    ConversationReplyMailer.with(account: conversation.account).conversation_transcript(
-      conversation,
-      conversation.contact.email
-    )&.deliver_later
-    conversation.account.increment_email_sent_count
+  def message_params_for(conv)
+    {
+      account_id: conv.account_id,
+      sender: @contact,
+      content: permitted_params.dig(:message, :content),
+      inbox_id: conv.inbox_id,
+      content_attributes: {
+        in_reply_to: permitted_params.dig(:message, :reply_to)
+      },
+      echo_id: permitted_params.dig(:message, :echo_id),
+      message_type: :incoming
+    }
+  end
+
+  def build_attachment_for(message)
+    return if params.dig(:message, :attachments).blank?
+
+    params[:message][:attachments].each do |uploaded_attachment|
+      attachment = message.attachments.new(
+        account_id: message.account_id,
+        file: uploaded_attachment
+      )
+
+      if uploaded_attachment.is_a?(ActionDispatch::Http::UploadedFile)
+        attachment.file_type = helpers.file_type(uploaded_attachment&.content_type)
+      end
+    end
   end
 
   def trigger_typing_event(event)
@@ -95,8 +155,11 @@ class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
   end
 
   def permitted_params
-    params.permit(:id, :typing_status, :website_token, :email, contact: [:name, :email, :phone_number],
-                                                               message: [:content, :referer_url, :timestamp, :echo_id],
-                                                               custom_attributes: {})
+    params.permit(
+      :id, :typing_status, :website_token, :email,
+      contact: [:name, :email, :phone_number],
+      message: [:content, :referer_url, :timestamp, :echo_id, :reply_to, attachments: []],
+      custom_attributes: {}
+    )
   end
 end

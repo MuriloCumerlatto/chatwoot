@@ -9,15 +9,19 @@ class Api::V1::Widget::BaseController < ApplicationController
 
   def conversations
     if @contact_inbox.hmac_verified?
-      verified_contact_inbox_ids = @contact.contact_inboxes.where(inbox_id: auth_token_params[:inbox_id], hmac_verified: true).map(&:id)
+      verified_contact_inbox_ids = @contact.contact_inboxes.where(
+        inbox_id: @web_widget&.inbox.id,
+        hmac_verified: true
+      ).map(&:id)
+
       @conversations = @contact.conversations.where(contact_inbox_id: verified_contact_inbox_ids)
     else
-      @conversations = @contact_inbox.conversations.where(inbox_id: auth_token_params[:inbox_id])
+      @conversations = @contact_inbox.conversations.where(inbox_id: @web_widget&.inbox.id)
     end
   end
 
   def conversation
-    @conversation ||= conversations.last
+    @conversation ||= conversations.order(created_at: :desc).first
   end
 
   def create_conversation
@@ -25,21 +29,22 @@ class Api::V1::Widget::BaseController < ApplicationController
   end
 
   def inbox
-    @inbox ||= ::Inbox.find_by(id: auth_token_params[:inbox_id])
+    @inbox ||= ::Inbox.find_by(id: @web_widget&.inbox.id)
   end
 
   def conversation_params
-    # FIXME: typo referrer in additional attributes, will probably require a migration.
+    referrer_url = permitted_params.dig(:message, :referer_url)
+
     {
-      account_id: inbox.account_id,
-      inbox_id: inbox.id,
+      account_id: @web_widget&.inbox.account_id,
+      inbox_id: @web_widget&.inbox.id,
       contact_id: @contact.id,
       contact_inbox_id: @contact_inbox.id,
       additional_attributes: {
         browser_language: browser.accept_language&.first&.code,
         browser: browser_params,
         initiated_at: timestamp_params,
-        referer: permitted_params[:message][:referer_url]
+        referer: referrer_url
       },
       custom_attributes: permitted_params[:custom_attributes].presence || {}
     }
@@ -70,19 +75,19 @@ class Api::V1::Widget::BaseController < ApplicationController
   end
 
   def timestamp_params
-    { timestamp: permitted_params[:message][:timestamp] }
+    { timestamp: permitted_params.dig(:message, :timestamp) }
   end
 
   def message_params
     {
       account_id: conversation.account_id,
       sender: @contact,
-      content: permitted_params[:message][:content],
+      content: permitted_params.dig(:message, :content),
       inbox_id: conversation.inbox_id,
       content_attributes: {
-        in_reply_to: permitted_params[:message][:reply_to]
+        in_reply_to: permitted_params.dig(:message, :reply_to)
       },
-      echo_id: permitted_params[:message][:echo_id],
+      echo_id: permitted_params.dig(:message, :echo_id),
       message_type: :incoming
     }
   end

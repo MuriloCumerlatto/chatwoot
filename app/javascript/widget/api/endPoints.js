@@ -4,67 +4,105 @@ import { generateEventParams } from './events';
 const createConversation = params => {
   const referrerURL = window.referrerURL || '';
   const search = buildSearchParamsWithLocale(window.location.search);
+  const safeParams = params || {};
+
+  let content = safeParams.message;
+  if (typeof content !== 'string') {
+    content = content && typeof content === 'object' && typeof content.content === 'string' ? content.content : '';
+  }
+
   return {
     url: `/api/v1/widget/conversations${search}`,
     params: {
       contact: {
-        name: params.fullName,
-        email: params.emailAddress,
-        phone_number: params.phoneNumber,
+        name: safeParams.fullName,
+        email: safeParams.emailAddress,
+        phone_number: safeParams.phoneNumber,
       },
-      message: {
-        content: params.message,
-        timestamp: new Date().toString(),
-        referer_url: referrerURL,
-      },
-      custom_attributes: params.customAttributes,
-    },
-  };
-};
-
-const sendMessage = (content, replyTo) => {
-  const referrerURL = window.referrerURL || '';
-  const search = buildSearchParamsWithLocale(window.location.search);
-  return {
-    url: `/api/v1/widget/messages${search}`,
-    params: {
       message: {
         content,
-        reply_to: replyTo,
         timestamp: new Date().toString(),
         referer_url: referrerURL,
       },
+      custom_attributes: safeParams.customAttributes,
     },
   };
 };
 
-const sendAttachment = ({ attachment, replyTo = null }) => {
+const sendMessage = ({ conversationId, content, replyTo } = {}) => {
+  const referrerURL = window.referrerURL || '';
+  const search = buildSearchParamsWithLocale(window.location.search);
+  const messagePayload = {
+    message: {
+      content,
+      reply_to: replyTo,
+      timestamp: new Date().toString(),
+      referer_url: referrerURL,
+    },
+  };
+
+  if (conversationId) {
+    return {
+      url: `/api/v1/widget/conversations/${conversationId}/messages${search}`,
+      params: messagePayload,
+    };
+  }
+
+  return {
+    url: `/api/v1/widget/messages${search}`,
+    params: messagePayload,
+  };
+};
+
+const sendAttachment = ({ conversationId, attachment, replyTo = null } = {}) => {
   const { referrerURL = '' } = window;
   const timestamp = new Date().toString();
-  const { file } = attachment;
+  const { file } = attachment || {};
+  const search = buildSearchParamsWithLocale(window.location.search);
 
   const formData = new FormData();
   if (typeof file === 'string') {
     formData.append('message[attachments][]', file);
-  } else {
+  } else if (file) {
     formData.append('message[attachments][]', file, file.name);
   }
 
   formData.append('message[referer_url]', referrerURL);
   formData.append('message[timestamp]', timestamp);
-  if (replyTo !== null) {
+  formData.append('message[content]', '');
+
+  if (replyTo !== null && replyTo !== undefined) {
     formData.append('message[reply_to]', replyTo);
   }
+
+  if (conversationId) {
+    return {
+      url: `/api/v1/widget/conversations/${conversationId}/messages${search}`,
+      params: formData,
+    };
+  }
+
   return {
-    url: `/api/v1/widget/messages${window.location.search}`,
+    url: `/api/v1/widget/messages${search}`,
     params: formData,
   };
 };
 
-const getConversation = ({ before, after }) => ({
-  url: `/api/v1/widget/messages${window.location.search}`,
-  params: { before, after },
-});
+const getConversation = ({ conversationId, before, after } = {}) => {
+  const search = buildSearchParamsWithLocale(window.location.search);
+
+  if (conversationId) {
+    return {
+      url: `/api/v1/widget/conversations/${conversationId}/messages${search}`,
+      params: { before, after },
+    };
+  }
+
+  return {
+    url: `/api/v1/widget/messages${search}`,
+    params: { before, after },
+  };
+};
 
 const updateMessage = id => ({
   url: `/api/v1/widget/messages/${id}${window.location.search}`,

@@ -58,4 +58,7 @@ export const getters = {
     const maxUnreadCount = Math.min(unreadCount, 3);
     return unreadAgentMessages.splice(-maxUnreadCount);
   },
+  getThreads: _state => _state.threads,
+  getView: _state => _state.uiFlags.view,
+  getActiveConversationId: _state => _state.activeConversationId,
 };

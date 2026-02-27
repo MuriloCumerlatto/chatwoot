@@ -4,6 +4,7 @@ import { findUndeliveredMessage } from './helpers';
 export const mutations = {
   clearConversations($state) {
     $state.conversations = {};
+    $state.uiFlags.allMessagesLoaded = false;
   },
   pushMessageToConversation($state, message) {
     const { id, status, message_type: type } = message;
@@ -70,7 +71,7 @@ export const mutations = {
   },
 
   setMissingMessagesInConversation($state, payload) {
-    $state.conversation = payload;
+    $state.conversations = payload;
   },
 
   updateMessage($state, { id, content_attributes }) {
@@ -112,5 +113,22 @@ export const mutations = {
     if (!lastMessage) return;
     const { id } = lastMessage;
     $state.lastMessageId = id;
+  },
+
+  setThreads($state, threads) {
+    if (Array.isArray(threads)) {
+      $state.threads = threads;
+      return;
+    }
+
+    $state.threads = threads ? [threads] : [];
+  },
+
+  setView($state, view) {
+    $state.uiFlags.view = view;
+  },
+
+  setActiveConversationId($state, conversationId) {
+    $state.activeConversationId = conversationId;
   },
 };
